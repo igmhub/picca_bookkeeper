@@ -319,25 +319,50 @@ class Bookkeeper:
         return qsonic_command, srun_args
 
     @staticmethod
-    def validate_profile(profile: str) -> str:
-        if profile not in ("cpu", "gpu"):
-            raise ValueError(
-                f"Invalid profile {profile!r}; expected 'cpu' or 'gpu'."
-            )
-        return profile
+    def validate_profile(profile: str | Path) -> str:
+        """
+        Check the execution profile: either one of the built-in profiles
+        ('cpu', 'gpu', in resources/profiles) or the path to a custom profile
+        yaml file with the same structure.
+
+        Returns:
+            str: 'cpu', 'gpu', or the resolved path of the custom profile file.
+        """
+        if profile in ("cpu", "gpu"):
+            return str(profile)
+
+        profile_file = Path(profile)
+        if profile_file.suffix in (".yaml", ".yml") and profile_file.is_file():
+            return str(profile_file.resolve())
+
+        raise ValueError(
+            f"Invalid profile {str(profile)!r}; expected 'cpu', 'gpu' or the "
+            "path to an existing profile yaml file."
+        )
 
     @staticmethod
-    def load_profile(profile: str) -> Dict:
+    def load_profile(profile: str | Path) -> Dict:
         profile = Bookkeeper.validate_profile(profile)
-    
-        profile_file = (
-            files(resources)
-            .joinpath("profiles")
-            .joinpath(f"{profile}.yaml")
-        )
-    
+
+        if profile in ("cpu", "gpu"):
+            profile_file = (
+                files(resources)
+                .joinpath("profiles")
+                .joinpath(f"{profile}.yaml")
+            )
+        else:
+            profile_file = Path(profile)
+
         with profile_file.open("r", encoding="utf-8") as file:
             return yaml.safe_load(file)
+
+    @staticmethod
+    def is_gpu_profile(profile: str | Path) -> bool:
+        """
+        Whether a profile runs on GPU: the built-in 'gpu' profile, or a custom
+        profile file whose 'name' is 'gpu'.
+        """
+        return Bookkeeper.load_profile(profile).get("name", None) == "gpu"
 
     @staticmethod
     def write_bookkeeper(config: Dict, file: Path | str) -> None:
@@ -2214,7 +2239,7 @@ class Bookkeeper:
             fast_metal = False
             command = "picca_metal_dmat.py"
 
-        if profile == "gpu" and fast_metal:
+        if self.is_gpu_profile(profile) and fast_metal:
             raise ValueError(
                 "The gpu profile requires fast metals to be disabled because "
                 "picca_fast_metal_dmat.py is CPU-only."
@@ -2941,7 +2966,7 @@ class Bookkeeper:
             fast_metal = False
             command = "picca_metal_xdmat.py"
 
-        if profile == "gpu" and fast_metal:
+        if self.is_gpu_profile(profile) and fast_metal:
             raise ValueError(
                 "The gpu profile requires fast metals to be disabled because "
                 "picca_fast_metal_dmat.py is CPU-only."
