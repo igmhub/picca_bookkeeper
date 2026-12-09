@@ -51,6 +51,7 @@ Optional arguments:
     --log-level <LEVEL>   : Set logging level (CRITICAL, ERROR, WARNING, INFO,
                             DEBUG, NOTSET). Default: INFO.
     --profile <cpu|gpu>     : Select the execution profile. Default: cpu.
+    --profile-file <path>   : Custom profile yaml file (overrides --profile).
 
 Example:
 --------
@@ -129,6 +130,8 @@ def main(args: Optional[argparse.Namespace] = None) -> None:
         args = get_args()
 
     profile = getattr(args, "profile", "cpu")
+    if getattr(args, "profile_file", None) is not None:
+        profile = str(args.profile_file)
 
     level = logging.getLevelName(args.log_level)
     logging.basicConfig(
@@ -320,6 +323,16 @@ def get_args() -> argparse.Namespace:
         choices=["cpu", "gpu"],
         default="cpu",
         help="Select the execution profile (default: cpu).",
+    )
+
+    parser.add_argument(
+        "--profile-file",
+        type=Path,
+        default=None,
+        help=(
+            "Full path to a custom execution profile yaml file (same structure "
+            "as picca_bookkeeper/resources/profiles/gpu.yaml). Overrides --profile."
+        ),
     )
 
     parser.add_argument(
